@@ -5,5 +5,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "preview": "node scripts/build.mjs && npx --yes serve dist"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4"
   }
 }

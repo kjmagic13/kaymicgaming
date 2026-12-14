@@ -19,9 +19,16 @@ Edit `redirects.json`:
 
 Paths must be lowercase (letters, numbers, `-`, `_`, `/`). Push to `main` and it deploys. Unknown paths fall back to the home redirect.
 
+## Links page and QR codes
+
+The build also generates `/links` (e.g. kaymicgaming.com/links): a list of every short link, where it goes, and a QR code for each with PNG (1024px) and SVG downloads. The QR codes encode the short link, so changing a destination later never breaks a printed code.
+
+The page is `noindex` and not linked from anywhere, but it is public to anyone who knows the URL. Move it with `"linksPage": "/somewhere-else"` in `redirects.json`, or turn it off with `"linksPage": null`. That path can't also be used as a redirect.
+
 ## Build locally
 
 ```sh
+npm install
 npm run build   # outputs ./dist
 ```
 
