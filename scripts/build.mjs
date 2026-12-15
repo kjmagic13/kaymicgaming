@@ -19,8 +19,40 @@ function assertUrl(url, label) {
   }
 }
 
-function page(url) {
+// Optional Google Analytics 4. Set GA_MEASUREMENT_ID (e.g. G-ABC123XYZ) at build time to enable.
+// Unset or empty: pages are built exactly as before, with no tracking code.
+const gaId = (process.env.GA_MEASUREMENT_ID ?? '').trim()
+if (gaId && !/^G-[A-Z0-9]{4,}$/.test(gaId)) {
+  throw new Error(
+    `GA_MEASUREMENT_ID "${gaId}" is not a GA4 Measurement ID. Expected "G-XXXXXXXXXX" ` +
+      '(Admin → Data streams → your web stream), not the numeric Property ID.'
+  )
+}
+
+const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c')
+
+// `label` names the hit in GA (page title); the page path is recorded automatically.
+function page(url, label) {
   const u = esc(url)
+  // Without tracking the redirect is instant. With tracking, a 0s meta refresh would navigate away
+  // before gtag.js loads, so redirect from JS once the hit is sent (or after a short timeout if
+  // GA is blocked), and keep the meta refresh as a <noscript> fallback.
+  const refresh = gaId
+    ? `<noscript><meta http-equiv="refresh" content="0; url=${u}"></noscript>`
+    : `<meta http-equiv="refresh" content="0; url=${u}">`
+  const script = gaId
+    ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script>
+<script>
+var dest = ${js(url)}, done = false
+function go() { if (!done) { done = true; location.replace(dest) } }
+setTimeout(go, 800)
+window.dataLayer = window.dataLayer || []
+function gtag() { dataLayer.push(arguments) }
+gtag('js', new Date())
+gtag('config', ${js(gaId)}, { send_page_view: false, transport_type: 'beacon' })
+gtag('event', 'page_view', { page_title: ${js(label)}, destination: dest, event_callback: go, event_timeout: 800 })
+</script>`
+    : `<script>location.replace(${js(url)})</script>`
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -28,9 +60,9 @@ function page(url) {
 <title>Redirecting…</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="0; url=${u}">
+${refresh}
 <link rel="canonical" href="${u}">
-<script>location.replace(${JSON.stringify(url).replace(/</g, '\\u003c')})</script>
+${script}
 </head>
 <body>
 <p>Redirecting to <a href="${u}">${u}</a>…</p>
@@ -51,8 +83,8 @@ function write(file, content) {
 assertUrl(config.home, 'home')
 rmSync(dist, { recursive: true, force: true })
 
-write('index.html', page(config.home))
-write('404.html', page(config.home)) // unknown paths fall back to the channel
+write('index.html', page(config.home, 'Redirect /'))
+write('404.html', page(config.home, 'Redirect 404')) // unknown paths fall back to the channel
 write('.nojekyll', '')
 if (config.domain) write('CNAME', config.domain + '\n')
 
@@ -68,7 +100,7 @@ for (const [path, url] of Object.entries(config.redirects)) {
     throw new Error(`Invalid path "${path}": use lowercase letters, numbers, "-", "_" and "/", starting with "/"`)
   }
   assertUrl(url, path)
-  write(join(path, 'index.html'), page(url))
+  write(join(path, 'index.html'), page(url, `Redirect ${path}`))
   netlify.push(`${path} ${url} 302`)
   entries.push({ path, url })
 }
@@ -79,7 +111,7 @@ if (linksPage) {
 }
 
 write('_redirects', netlify.join('\n') + '\n')
-console.log(`Built ${netlify.length} redirects into dist/`)
+console.log(`Built ${netlify.length} redirects into dist/${gaId ? ` (Google Analytics ${gaId})` : ''}`)
 
 // ---- Links page with QR codes -------------------------------------------------------------
 

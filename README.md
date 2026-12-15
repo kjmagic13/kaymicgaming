@@ -25,6 +25,18 @@ The build also generates `/links` (e.g. kaymicgaming.com/links): a list of every
 
 The page is `noindex` and not linked from anywhere, but it is public to anyone who knows the URL. Move it with `"linksPage": "/somewhere-else"` in `redirects.json`, or turn it off with `"linksPage": null`. That path can't also be used as a redirect.
 
+## Google Analytics (optional)
+
+Redirects are tracked with GA4 when the `GA_MEASUREMENT_ID` build variable is set; if it's unset, no tracking code is emitted at all.
+
+1. In GA: Admin → Data streams → add a **Web** stream for `kaymicgaming.com` and copy its **Measurement ID** (`G-XXXXXXXXXX`). This is not the numeric Property ID.
+2. In GitHub: Settings → Secrets and variables → Actions → **Variables** tab → New repository variable. Name `GA_MEASUREMENT_ID`, value your `G-…` ID. (A variable, not a secret: the ID is public in the page source anyway.)
+3. Re-run the deploy (Actions → Deploy to GitHub Pages → Run workflow), or push to `main`.
+
+Each visit to a short link records a `page_view` whose page path is the link (`/dathost`), page title is `Redirect /dathost`, and with a `destination` parameter. Because a redirect leaves the page immediately, the redirect waits for the hit to send (up to 0.8s if GA is blocked, e.g. by an ad blocker, then it redirects anyway). `/links` is not tracked.
+
+Locally: `GA_MEASUREMENT_ID=G-XXXXXXXXXX npm run build`. On Netlify, set the same variable under Site configuration → Environment variables, and check Realtime in GA after deploying: a real server-side 302 never loads a page, so it can't be tracked.
+
 ## Build locally
 
 ```sh
